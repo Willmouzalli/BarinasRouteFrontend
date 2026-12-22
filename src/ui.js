@@ -48,6 +48,40 @@ export function errorMessage(error) {
   return error.message || 'Ocurrió un error inesperado.';
 }
 
+export function formatearCoordenada(valor) {
+  if (valor === null || valor === undefined || valor === '') return '';
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return '';
+  return numero.toFixed(6);
+}
+
+export function redondearCoordenada(valor) {
+  if (valor === null || valor === undefined || valor === '') return null;
+  const numero = Number(valor);
+  if (!Number.isFinite(numero)) return null;
+  return Number(numero.toFixed(6));
+}
+
+export function setCoordenadasEnFormulario(form, lat, lng) {
+  if (!form) return;
+  const latInput = form.querySelector('[name="latitud"]');
+  const lngInput = form.querySelector('[name="longitud"]');
+  const latTexto = formatearCoordenada(lat);
+  const lngTexto = formatearCoordenada(lng);
+  if (latInput && latTexto !== '') latInput.value = latTexto;
+  if (lngInput && lngTexto !== '') lngInput.value = lngTexto;
+}
+
+export function leerCoordenadasFormulario(form) {
+  if (!form) return { lat: null, lng: null };
+  const latRaw = form.querySelector('[name="latitud"]')?.value?.trim() ?? '';
+  const lngRaw = form.querySelector('[name="longitud"]')?.value?.trim() ?? '';
+  return {
+    lat: latRaw === '' ? null : redondearCoordenada(latRaw),
+    lng: lngRaw === '' ? null : redondearCoordenada(lngRaw),
+  };
+}
+
 function fieldSelector(name) {
   const escaped =
     typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
@@ -105,6 +139,7 @@ export function openModal({
   cancelLabel = 'Cancelar',
   onSubmit,
   onOpen,
+  onClose,
   wide = false,
 }) {
   const backdrop = document.createElement('div');
@@ -142,6 +177,7 @@ export function openModal({
     closed = true;
     document.removeEventListener('keydown', onKeydown);
     backdrop.remove();
+    if (typeof onClose === 'function') onClose();
   }
 
   document.addEventListener('keydown', onKeydown);

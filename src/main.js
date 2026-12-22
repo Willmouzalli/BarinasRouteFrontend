@@ -157,7 +157,7 @@ async function renderRoute() {
       navigate('/panel/incidentes', { replace: true });
       return;
     }
-    renderPanel(view, { section });
+    cleanupRoute = renderPanel(view, { section });
     return;
   }
 

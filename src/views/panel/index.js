@@ -59,6 +59,8 @@ export function renderPanel(container, { section = 'incidentes' } = {}) {
 
   const content = container.querySelector('#panel-content');
   if (typeof active.render === 'function') {
-    active.render(content);
+    const cleanup = active.render(content);
+    return typeof cleanup === 'function' ? cleanup : null;
   }
+  return null;
 }

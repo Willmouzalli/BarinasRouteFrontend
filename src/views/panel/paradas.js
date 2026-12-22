@@ -1,4 +1,14 @@
 import { api } from '../../api.js';
+import { isStaff } from '../../auth.js';
+import { abrirFormularioParada } from '../../forms.js';
+import {
+  abrirMenuMapa,
+  alHacerClicMapa,
+  destruirMapa,
+  dibujarParadas,
+  inicializarMapa,
+  refrescarMapa,
+} from '../../mapa.js';
 import {
   confirmDialog,
   errorMessage,
@@ -17,6 +27,14 @@ const TEMPLATE = `
   </div>
 
   <div id="panel-status" class="br-panel-status" hidden></div>
+
+  <section class="br-panel-card">
+    <div class="br-panel-card-header">
+      <h2>Mapa de paradas</h2>
+      <span class="br-muted">Haz clic en el mapa para crear una parada en esa ubicación.</span>
+    </div>
+    <div id="mapa-panel-paradas" class="br-panel-map"></div>
+  </section>
 
   <section class="br-panel-card">
     <div class="br-panel-card-header">
@@ -79,6 +97,19 @@ export function renderParadasPanel(container) {
   let variantes = [];
   let rutaParadas = [];
   let varianteSeleccionada = '';
+
+  inicializarMapa('mapa-panel-paradas');
+  const detenerClicMapa = alHacerClicMapa(({ latlng }) => {
+    const acciones = [];
+    if (isStaff()) {
+      acciones.push({
+        label: '🛑 Crear parada aquí',
+        onClick: ({ lat, lng }) => abrirFormParada(null, { lat, lng }),
+      });
+    }
+    abrirMenuMapa(latlng, { acciones, titulo: 'Ubicación seleccionada' });
+  });
+  refrescarMapa();
 
   function paramsParadas() {
     const fd = new FormData(formFiltrosParadas);
@@ -214,6 +245,7 @@ export function renderParadasPanel(container) {
       paradasFiltradas = Array.isArray(filtradas) ? filtradas : [];
       paradasCatalogo = Array.isArray(todas) ? todas : [];
       renderParadas();
+      dibujarParadas(paradasCatalogo);
     } catch (error) {
       if (!container.isConnected) return;
       setPanelStatus(statusEl, errorMessage(error), 'error');
@@ -259,40 +291,12 @@ export function renderParadasPanel(container) {
     }
   }
 
-  function abrirFormParada(parada = null) {
-    const editing = Boolean(parada);
-    openModal({
-      title: editing ? `Editar parada #${parada.id}` : 'Nueva parada',
-      bodyHtml: `
-        <label class="br-label">
-          <span>Nombre *</span>
-          <input type="text" name="nombre" maxlength="120" required class="br-input" value="${escapeHtml(parada?.nombre || '')}" />
-        </label>
-        <label class="br-label">
-          <span>Referencia popular *</span>
-          <input type="text" name="referencia_popular" maxlength="200" required class="br-input" value="${escapeHtml(parada?.referencia_popular || '')}" />
-        </label>
-        <div class="br-form-row">
-          <label class="br-label">
-            <span>Latitud *</span>
-            <input type="number" name="latitud" step="0.000001" required class="br-input" value="${escapeHtml(parada?.latitud ?? '')}" />
-          </label>
-          <label class="br-label">
-            <span>Longitud *</span>
-            <input type="number" name="longitud" step="0.000001" required class="br-input" value="${escapeHtml(parada?.longitud ?? '')}" />
-          </label>
-        </div>
-      `,
-      onSubmit: async (fd) => {
-        const payload = {
-          nombre: formValue(fd, 'nombre'),
-          referencia_popular: formValue(fd, 'referencia_popular'),
-          latitud: Number(formValue(fd, 'latitud')),
-          longitud: Number(formValue(fd, 'longitud')),
-        };
-        if (editing) await api.paradas.parcial(parada.id, payload);
-        else await api.paradas.crear(payload);
-        toast(editing ? 'Parada actualizada.' : 'Parada creada.', 'success');
+  function abrirFormParada(parada = null, coords = null) {
+    abrirFormularioParada({
+      parada,
+      lat: coords?.lat ?? null,
+      lng: coords?.lng ?? null,
+      onSaved: async () => {
         await cargarParadas();
         await cargarRutaParadas();
       },
@@ -415,4 +419,9 @@ export function renderParadasPanel(container) {
   (async () => {
     await Promise.all([cargarParadas(), cargarVariantes()]);
   })();
+
+  return () => {
+    detenerClicMapa();
+    destruirMapa();
+  };
 }

@@ -1,4 +1,14 @@
 import { api } from '../../api.js';
+import { isStaff } from '../../auth.js';
+import { abrirFormularioParada, abrirFormularioPunto } from '../../forms.js';
+import {
+  abrirMenuMapa,
+  alHacerClicMapa,
+  destruirMapa,
+  dibujarPuntosInteres,
+  inicializarMapa,
+  refrescarMapa,
+} from '../../mapa.js';
 import { confirmDialog, errorMessage, escapeHtml, toast } from '../../ui.js';
 import {
   CATEGORIAS_PUNTO,
@@ -18,6 +28,14 @@ const TEMPLATE = `
     </div>
     <button type="button" class="br-btn-secondary" id="btn-refresh">↻ Actualizar</button>
   </div>
+
+  <section class="br-panel-card">
+    <div class="br-panel-card-header">
+      <h2>Mapa de puntos de interés</h2>
+      <span class="br-muted">Haz clic en el mapa para consultar coordenadas o crear una parada.</span>
+    </div>
+    <div id="mapa-panel-puntos" class="br-panel-map"></div>
+  </section>
 
   <form id="form-filtros" class="br-filters">
     <label class="br-label">
@@ -63,6 +81,19 @@ export function renderPuntosPanel(container) {
   const btnLimpiar = container.querySelector('#btn-limpiar');
 
   const seleccionados = new Set();
+
+  inicializarMapa('mapa-panel-puntos');
+  const detenerClicMapa = alHacerClicMapa(({ latlng }) => {
+    const acciones = [];
+    if (isStaff()) {
+      acciones.push({
+        label: '🛑 Crear parada aquí',
+        onClick: ({ lat, lng }) => abrirFormularioParada({ lat, lng }),
+      });
+    }
+    abrirMenuMapa(latlng, { acciones, titulo: 'Ubicación seleccionada' });
+  });
+  refrescarMapa();
 
   function actualizarBarraLote() {
     countEl.textContent = `${seleccionados.size} seleccionado${seleccionados.size === 1 ? '' : 's'}`;
@@ -123,6 +154,7 @@ export function renderPuntosPanel(container) {
                 <td>${escapeHtml(punto.latitud)}, ${escapeHtml(punto.longitud)}</td>
                 <td>${estadoBadge(punto.estado, punto.estado_display)}</td>
                 <td class="br-actions-cell">
+                  <button type="button" class="br-btn-mini br-btn-secondary" data-editar-punto="${escapeHtml(punto.id)}">Editar</button>
                   ${punto.estado !== 'aprobado' ? `<button type="button" class="br-btn-mini br-btn-success" data-moderar="aprobado" data-id="${escapeHtml(punto.id)}">Aprobar</button>` : ''}
                   ${punto.estado !== 'rechazado' ? `<button type="button" class="br-btn-mini br-btn-danger" data-moderar="rechazado" data-id="${escapeHtml(punto.id)}">Rechazar</button>` : ''}
                   ${punto.estado !== 'pendiente' ? `<button type="button" class="br-btn-mini br-btn-secondary" data-moderar="pendiente" data-id="${escapeHtml(punto.id)}">Pendiente</button>` : ''}
@@ -159,6 +191,13 @@ export function renderPuntosPanel(container) {
       });
     });
 
+    tablaContenedor.querySelectorAll('[data-editar-punto]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const punto = items.find((p) => Number(p.id) === Number(btn.dataset.editarPunto));
+        if (punto) abrirFormularioPunto({ punto, onSaved: cargar });
+      });
+    });
+
     tablaContenedor.querySelectorAll('[data-moderar]').forEach((btn) => {
       btn.addEventListener('click', () => moderarUno(Number(btn.dataset.id), btn.dataset.moderar));
     });
@@ -169,9 +208,11 @@ export function renderPuntosPanel(container) {
     try {
       const items = await api.puntos.listar(paramsFiltros());
       if (!container.isConnected) return;
+      const lista = Array.isArray(items) ? items : [];
       seleccionados.clear();
       actualizarBarraLote();
-      renderTabla(Array.isArray(items) ? items : []);
+      renderTabla(lista);
+      dibujarPuntosInteres(lista);
     } catch (error) {
       if (!container.isConnected) return;
       setPanelStatus(statusEl, errorMessage(error), 'error');
@@ -226,4 +267,9 @@ export function renderPuntosPanel(container) {
   });
 
   cargar();
+
+  return () => {
+    detenerClicMapa();
+    destruirMapa();
+  };
 }

@@ -17,6 +17,8 @@ let capaParadas = null;
 let capaPuntos = null;
 let capaIncidentes = null;
 let capaUsuario = null;
+let capaSeleccion = null;
+let menuPopup = null;
 
 export function inicializarMapa(contenedorId = 'mapa-barinas') {
   if (map) return map;
@@ -33,8 +35,101 @@ export function inicializarMapa(contenedorId = 'mapa-barinas') {
   capaPuntos = L.layerGroup().addTo(map);
   capaIncidentes = L.layerGroup().addTo(map);
   capaUsuario = L.layerGroup().addTo(map);
+  capaSeleccion = L.layerGroup().addTo(map);
 
   return map;
+}
+
+export function alHacerClicMapa(handler) {
+  if (!map) return () => {};
+  const listener = (event) => {
+    if (!event?.latlng) return;
+    handler(event);
+  };
+  map.on('click', listener);
+  return () => {
+    if (map) map.off('click', listener);
+  };
+}
+
+export function abrirMenuMapa(latlng, { acciones = [], titulo = 'Ubicación seleccionada' } = {}) {
+  if (!map || !latlng) return null;
+  const lat = Number(latlng.lat);
+  const lng = Number(latlng.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  const cont = document.createElement('div');
+  cont.className = 'br-map-menu';
+
+  const title = document.createElement('div');
+  title.className = 'br-map-menu-title';
+  title.textContent = titulo;
+  cont.appendChild(title);
+
+  const coords = document.createElement('div');
+  coords.className = 'br-map-menu-coords';
+  coords.textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+  cont.appendChild(coords);
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'br-map-menu-actions';
+  acciones.forEach((accion) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `br-map-menu-btn${accion.peligro ? ' br-map-menu-btn-danger' : ''}`;
+    btn.textContent = accion.label;
+    btn.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (map) map.closePopup(popup);
+      accion.onClick?.({ lat, lng });
+    });
+    actionsEl.appendChild(btn);
+  });
+  cont.appendChild(actionsEl);
+
+  L.DomEvent.disableClickPropagation(cont);
+  L.DomEvent.disableScrollPropagation(cont);
+
+  if (menuPopup && map) map.closePopup(menuPopup);
+  const popup = L.popup({
+    className: 'br-map-menu-popup',
+    closeButton: true,
+    maxWidth: 300,
+    minWidth: 220,
+    autoPan: true,
+  })
+    .setLatLng([lat, lng])
+    .setContent(cont)
+    .openOn(map);
+  menuPopup = popup;
+  map.once('popupclose', () => {
+    if (menuPopup === popup) menuPopup = null;
+  });
+  return popup;
+}
+
+export function marcarSeleccionMapa(lat, lng, etiqueta = 'Ubicación seleccionada') {
+  if (!map || !capaSeleccion) return;
+  const latNum = Number(lat);
+  const lngNum = Number(lng);
+  if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
+
+  capaSeleccion.clearLayers();
+  L.circleMarker([latNum, lngNum], {
+    radius: 9,
+    color: '#ffffff',
+    weight: 2,
+    fillColor: '#22c55e',
+    fillOpacity: 0.95,
+    bubblingMouseEvents: false,
+  })
+    .bindTooltip(etiqueta, { permanent: true, direction: 'top', offset: [0, -8] })
+    .addTo(capaSeleccion);
+}
+
+export function limpiarSeleccionMapa() {
+  if (capaSeleccion) capaSeleccion.clearLayers();
 }
 
 export function dibujarParadas(paradas = []) {
@@ -52,6 +147,7 @@ export function dibujarParadas(paradas = []) {
       weight: 2,
       fillColor: '#0284c7',
       fillOpacity: 0.95,
+      bubblingMouseEvents: false,
     })
       .bindPopup(
         `<strong>${parada.nombre}</strong><br><span>${parada.referencia_popular || ''}</span>`
@@ -75,6 +171,7 @@ export function dibujarPuntosInteres(puntos = []) {
       weight: 2,
       fillColor: COLORES_CATEGORIA[punto.categoria] || COLORES_CATEGORIA.interes_general,
       fillOpacity: 0.95,
+      bubblingMouseEvents: false,
     })
       .bindPopup(
         `<strong>${punto.nombre}</strong><br><span>${punto.categoria_display || punto.categoria}</span>${
@@ -101,6 +198,7 @@ export function dibujarIncidentes(incidentes = []) {
       weight: 2,
       fillColor: '#eab308',
       fillOpacity: 0.95,
+      bubblingMouseEvents: false,
     })
       .bindPopup(
         `<strong>⚠️ [${inc.tipo_display || inc.tipo}] ${inc.titulo}</strong><br><span>${inc.descripcion || ''}</span>${
@@ -149,6 +247,8 @@ export function destruirMapa() {
   capaPuntos = null;
   capaIncidentes = null;
   capaUsuario = null;
+  capaSeleccion = null;
+  menuPopup = null;
 }
 
 export function dibujarRutaCoordenadas(coordenadas = [], color = '#0284c7') {
@@ -237,6 +337,7 @@ export function dibujarUbicacionUsuario(lat, lng, etiqueta = 'Tu ubicación actu
     weight: 2,
     fillColor: '#22c55e',
     fillOpacity: 0.95,
+    bubblingMouseEvents: false,
   })
     .bindPopup(`<strong>${etiqueta}</strong>`)
     .addTo(capaUsuario);

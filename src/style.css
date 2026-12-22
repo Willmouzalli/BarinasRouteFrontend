@@ -1480,6 +1480,134 @@ textarea {
   border-left-color: #f59e0b;
 }
 
+.br-ruta-coords {
+  display: grid;
+  gap: 0.6rem;
+  background: #f8fafc;
+  border: 1px solid var(--br-border);
+  border-radius: 10px;
+  padding: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.br-ruta-coords-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.br-ruta-coords-label {
+  display: block;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--br-text-secondary);
+  margin-bottom: 0.15rem;
+}
+
+.br-ruta-coords strong {
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+
+.br-ruta-coords-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.br-panel-map {
+  height: 320px;
+  width: 100%;
+  border: 1px solid var(--br-border);
+  border-radius: 10px;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.br-map-picker {
+  height: 240px;
+  width: 100%;
+  border: 1px solid var(--br-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.br-map-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  font-size: 0.85rem;
+}
+
+.br-map-menu {
+  display: grid;
+  gap: 0.45rem;
+  min-width: 200px;
+  font-family: inherit;
+}
+
+.br-map-menu-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--br-text);
+}
+
+.br-map-menu-coords {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1px solid var(--br-border);
+  border-radius: 6px;
+  padding: 0.3rem 0.45rem;
+  text-align: center;
+}
+
+.br-map-menu-actions {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.br-map-menu-btn {
+  text-align: left;
+  border: 1px solid var(--br-border);
+  background: #ffffff;
+  color: var(--br-text);
+  border-radius: 6px;
+  padding: 0.42rem 0.55rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.br-map-menu-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+.br-map-menu-btn-danger {
+  border-color: #fecaca;
+  color: #b91c1c;
+}
+
+.br-map-picking {
+  outline: 3px solid var(--br-accent);
+  outline-offset: 2px;
+  cursor: crosshair;
+}
+
+.br-map-picker-marker {
+  background: var(--br-accent);
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+  box-sizing: border-box;
+}
+
 @media (max-width: 960px) {
   .br-panel {
     grid-template-columns: 1fr;

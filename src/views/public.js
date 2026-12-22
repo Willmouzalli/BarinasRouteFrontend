@@ -22,8 +22,22 @@ import {
   enfocarCoordenada,
   dibujarUbicacionUsuario,
   destruirMapa,
+  alHacerClicMapa,
+  abrirMenuMapa,
+  marcarSeleccionMapa,
+  limpiarSeleccionMapa,
 } from '../mapa.js';
-import { escapeHtml, errorMessage, toast } from '../ui.js';
+import { isStaff } from '../auth.js';
+import { abrirFormularioParada } from '../forms.js';
+import {
+  escapeHtml,
+  errorMessage,
+  formatearCoordenada,
+  leerCoordenadasFormulario,
+  redondearCoordenada,
+  setCoordenadasEnFormulario,
+  toast,
+} from '../ui.js';
 
 const TEMPLATE = `
   <div class="br-container">
@@ -130,6 +144,26 @@ const TEMPLATE = `
 
         <div id="tab-sitios" class="br-tab-panel">
           <h2 style="margin: 0 0 0.5rem; font-size: 1.05rem; color: var(--azul-oscuro);">Alternativas a Sitios Emblemáticos</h2>
+          <div class="br-ruta-coords">
+            <div class="br-ruta-coords-grid">
+              <div>
+                <span class="br-ruta-coords-label">Origen</span>
+                <strong id="ruta-origen-texto">Sin definir</strong>
+              </div>
+              <div>
+                <span class="br-ruta-coords-label">Destino</span>
+                <strong id="ruta-destino-texto">Sin definir</strong>
+              </div>
+            </div>
+            <div class="br-ruta-coords-actions">
+              <button type="button" id="btn-recomendar-coords" class="br-btn-azul br-btn-mini">
+                🧭 Recomendar ruta
+              </button>
+              <button type="button" id="btn-limpiar-coords" class="br-btn-secondary br-btn-mini">
+                Limpiar
+              </button>
+            </div>
+          </div>
           <label for="selector-sitio" class="br-label" style="margin-bottom: 0.5rem;">
             <span>Selecciona un punto de interés</span>
           </label>
@@ -223,6 +257,9 @@ const TEMPLATE = `
 
         <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
           <button type="submit" class="br-btn-verde-outline">Enviar sitio</button>
+          <button type="button" class="br-btn-secondary" data-elegir-mapa="punto">
+            📍 Elegir en el mapa
+          </button>
           <span id="estado-form-punto" style="font-size: 0.9rem;"></span>
         </div>
       </form>
@@ -299,6 +336,9 @@ const TEMPLATE = `
 
         <div style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
           <button type="submit" class="br-btn-azul">Enviar reporte</button>
+          <button type="button" class="br-btn-secondary" data-elegir-mapa="incidente">
+            📍 Elegir en el mapa
+          </button>
           <span id="estado-form-incidente" style="font-size: 0.9rem;"></span>
         </div>
       </form>
@@ -333,6 +373,10 @@ export function renderPublicView(container) {
   const chipsFrecuentesEl = container.querySelector('#chips-frecuentes');
   const tabButtons = container.querySelectorAll('.br-tab-btn');
   const tabPanels = container.querySelectorAll('.br-tab-panel');
+  const rutaOrigenTexto = container.querySelector('#ruta-origen-texto');
+  const rutaDestinoTexto = container.querySelector('#ruta-destino-texto');
+  const btnRecomendarCoords = container.querySelector('#btn-recomendar-coords');
+  const btnLimpiarCoords = container.querySelector('#btn-limpiar-coords');
 
   let variantesCache = [];
   let lineasPorId = new Map();
@@ -340,8 +384,144 @@ export function renderPublicView(container) {
   let paradasCache = [];
   let puntosCache = [];
   let ultimaUbicacion = null;
+  let origenRuta = null;
+  let destinoRuta = null;
+  let modoSeleccionMapa = null;
 
   inicializarMapa('mapa-barinas');
+
+  function coordsRedondeadas(lat, lng) {
+    const latNum = redondearCoordenada(lat);
+    const lngNum = redondearCoordenada(lng);
+    if (latNum === null || lngNum === null) return null;
+    return { lat: latNum, lng: lngNum };
+  }
+
+  function textoCoordenadas(coords) {
+    if (!coords) return 'Sin definir';
+    return `${formatearCoordenada(coords.lat)}, ${formatearCoordenada(coords.lng)}`;
+  }
+
+  function actualizarCoordsRutaUI() {
+    if (rutaOrigenTexto) rutaOrigenTexto.textContent = textoCoordenadas(origenRuta);
+    if (rutaDestinoTexto) rutaDestinoTexto.textContent = textoCoordenadas(destinoRuta);
+  }
+
+  function enfocarSeccion(selector, focusSelector) {
+    const seccion = container.querySelector(selector);
+    seccion?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (focusSelector) {
+      container.querySelector(focusSelector)?.focus({ preventScroll: true });
+    }
+  }
+
+  function limpiarModoSeleccionMapa() {
+    modoSeleccionMapa = null;
+    container.querySelector('#mapa-barinas')?.classList.remove('br-map-picking');
+  }
+
+  function activarModoSeleccionMapa(tipo) {
+    modoSeleccionMapa = tipo;
+    const mapaEl = container.querySelector('#mapa-barinas');
+    mapaEl?.classList.add('br-map-picking');
+    mapaEl?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast(
+      tipo === 'punto'
+        ? 'Haz clic en el mapa para ubicar el punto de interés.'
+        : 'Haz clic en el mapa para ubicar el incidente.',
+      'info'
+    );
+  }
+
+  function prellenarIncidente(coords) {
+    if (!coords) return;
+    setCoordenadasEnFormulario(formIncidente, coords.lat, coords.lng);
+    marcarSeleccionMapa(coords.lat, coords.lng, 'Incidente');
+    estadoFormIncidente.textContent = '';
+    estadoFormIncidente.style.color = 'var(--text-muted)';
+    enfocarSeccion('#seccion-reportar', '#form-incidente [name="titulo"]');
+  }
+
+  function prellenarPunto(coords) {
+    if (!coords) return;
+    setCoordenadasEnFormulario(formPunto, coords.lat, coords.lng);
+    marcarSeleccionMapa(coords.lat, coords.lng, 'Nuevo punto');
+    estadoFormPunto.textContent = '';
+    estadoFormPunto.style.color = 'var(--text-muted)';
+    enfocarSeccion('#seccion-sugerir', '#form-punto [name="nombre"]');
+  }
+
+  function asignarOrigenRuta(coords) {
+    if (!coords) return;
+    origenRuta = coords;
+    actualizarCoordsRutaUI();
+    activarPestana('tab-sitios');
+    toast(`Origen: ${textoCoordenadas(coords)}`, 'success');
+  }
+
+  function asignarDestinoRuta(coords) {
+    if (!coords) return;
+    destinoRuta = coords;
+    actualizarCoordsRutaUI();
+    activarPestana('tab-sitios');
+    toast(`Destino: ${textoCoordenadas(coords)}`, 'success');
+  }
+
+  const detenerClicMapa = alHacerClicMapa(({ latlng }) => {
+    const lat = Number(latlng?.lat);
+    const lng = Number(latlng?.lng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const coords = coordsRedondeadas(lat, lng);
+    if (!coords) return;
+
+    if (modoSeleccionMapa === 'punto') {
+      prellenarPunto(coords);
+      limpiarModoSeleccionMapa();
+      return;
+    }
+    if (modoSeleccionMapa === 'incidente') {
+      prellenarIncidente(coords);
+      limpiarModoSeleccionMapa();
+      return;
+    }
+
+    const acciones = [
+      { label: '⚠️ Reportar incidente aquí', onClick: () => prellenarIncidente(coords) },
+      { label: '📍 Sugerir lugar aquí', onClick: () => prellenarPunto(coords) },
+      { label: '🟢 Usar como origen', onClick: () => asignarOrigenRuta({ lat, lng }) },
+      { label: '🎯 Usar como destino', onClick: () => asignarDestinoRuta({ lat, lng }) },
+    ];
+
+    if (isStaff()) {
+      acciones.push({
+        label: '🛑 Crear parada aquí',
+        onClick: () =>
+          abrirFormularioParada({
+            lat: coords.lat,
+            lng: coords.lng,
+            onSaved: () => iniciarApp(),
+          }),
+      });
+    }
+
+    marcarSeleccionMapa(coords.lat, coords.lng, 'Ubicación seleccionada');
+    abrirMenuMapa(latlng, { acciones, titulo: 'Ubicación seleccionada' });
+  });
+
+  container.querySelectorAll('[data-elegir-mapa]').forEach((btn) => {
+    btn.addEventListener('click', () => activarModoSeleccionMapa(btn.dataset.elegirMapa));
+  });
+
+  btnRecomendarCoords?.addEventListener('click', () => recomendarConCoordenadas());
+  btnLimpiarCoords?.addEventListener('click', () => {
+    origenRuta = null;
+    destinoRuta = null;
+    actualizarCoordsRutaUI();
+    resultadosRecomendacionEl.innerHTML = '';
+    limpiarSeleccionMapa();
+  });
+
+  actualizarCoordsRutaUI();
 
   function activarPestana(tabId) {
     tabButtons.forEach((btn) => {
@@ -511,21 +691,56 @@ export function renderPublicView(container) {
   }
 
   async function ejecutarRecomendacion(punto) {
-    if (!ultimaUbicacion) {
-      toast('Primero activa "Usar mi ubicación (GPS)" para calcular la ruta.', 'warning');
-      return;
-    }
     const pLat = Number(punto.latitud);
     const pLng = Number(punto.longitud);
     if (Number.isNaN(pLat) || Number.isNaN(pLng)) return;
+    const origen =
+      origenRuta ||
+      (ultimaUbicacion ? { lat: ultimaUbicacion.lat, lng: ultimaUbicacion.lng } : null);
+    if (!origen) {
+      toast(
+        'Activa "Usar mi ubicación (GPS)" o marca un origen en el mapa para calcular la ruta.',
+        'warning'
+      );
+      return;
+    }
+    const destino = { lat: pLat, lng: pLng };
+    origenRuta = origen;
+    destinoRuta = destino;
+    actualizarCoordsRutaUI();
 
     resultadosRecomendacionEl.innerHTML = '<p class="br-muted">Calculando rutas recomendadas...</p>';
     try {
       const data = await recomendarRutas({
-        lat_origen: ultimaUbicacion.lat,
-        lon_origen: ultimaUbicacion.lng,
-        lat_destino: pLat,
-        lon_destino: pLng,
+        lat_origen: origen.lat,
+        lon_origen: origen.lng,
+        lat_destino: destino.lat,
+        lon_destino: destino.lng,
+      });
+      renderizarRecomendacion(data, '#0284c7');
+    } catch (error) {
+      resultadosRecomendacionEl.innerHTML = `<p class="br-form-error-inline">${escapeHtml(
+        errorMessage(error)
+      )}</p>`;
+    }
+  }
+
+  async function recomendarConCoordenadas() {
+    if (!origenRuta || !destinoRuta) {
+      toast(
+        'Marca un origen y un destino con las acciones del menú del mapa para calcular la ruta.',
+        'warning'
+      );
+      return;
+    }
+    activarPestana('tab-sitios');
+    resultadosRecomendacionEl.innerHTML = '<p class="br-muted">Calculando rutas recomendadas...</p>';
+    try {
+      const data = await recomendarRutas({
+        lat_origen: origenRuta.lat,
+        lon_origen: origenRuta.lng,
+        lat_destino: destinoRuta.lat,
+        lon_destino: destinoRuta.lng,
       });
       renderizarRecomendacion(data, '#0284c7');
     } catch (error) {
@@ -700,6 +915,8 @@ export function renderPublicView(container) {
       async (pos) => {
         const { latitude, longitude } = pos.coords;
         ultimaUbicacion = { lat: latitude, lng: longitude };
+        origenRuta = { lat: latitude, lng: longitude };
+        actualizarCoordsRutaUI();
         dibujarUbicacionUsuario(latitude, longitude, 'Tu ubicación GPS');
 
         try {
@@ -886,12 +1103,13 @@ export function renderPublicView(container) {
     estadoFormPunto.style.color = 'var(--text-muted)';
 
     const fd = new FormData(formPunto);
+    const coords = leerCoordenadasFormulario(formPunto);
     const payload = {
       nombre: String(fd.get('nombre') || '').trim(),
       categoria: fd.get('categoria'),
       descripcion: String(fd.get('descripcion') || '').trim(),
-      latitud: Number(fd.get('latitud')),
-      longitud: Number(fd.get('longitud')),
+      latitud: coords.lat,
+      longitud: coords.lng,
     };
 
     try {
@@ -914,13 +1132,14 @@ export function renderPublicView(container) {
     estadoFormIncidente.style.color = 'var(--text-muted)';
 
     const fd = new FormData(formIncidente);
+    const coords = leerCoordenadasFormulario(formIncidente);
     const payload = {
       tipo: fd.get('tipo'),
       linea: fd.get('linea') ? Number(fd.get('linea')) : null,
       titulo: String(fd.get('titulo') || '').trim(),
       descripcion: String(fd.get('descripcion') || '').trim(),
-      latitud: fd.get('latitud') ? Number(fd.get('latitud')) : null,
-      longitud: fd.get('longitud') ? Number(fd.get('longitud')) : null,
+      latitud: coords.lat,
+      longitud: coords.lng,
     };
 
     try {
@@ -1069,6 +1288,7 @@ export function renderPublicView(container) {
   iniciarApp();
 
   return () => {
+    detenerClicMapa();
     destruirMapa();
   };
 }
