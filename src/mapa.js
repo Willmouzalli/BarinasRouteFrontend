@@ -3,6 +3,14 @@ import 'leaflet/dist/leaflet.css';
 
 const BARINAS_COORDS = [8.6226, -70.2075];
 
+const COLORES_CATEGORIA = {
+  salud: '#dc2626',
+  educacion: '#2563eb',
+  comercial: '#d97706',
+  transporte: '#0891b2',
+  interes_general: '#475569',
+};
+
 let map = null;
 let capaRutas = null;
 let capaParadas = null;
@@ -40,9 +48,9 @@ export function dibujarParadas(paradas = []) {
 
     L.circleMarker([lat, lng], {
       radius: 7,
-      color: '#0f172a',
+      color: '#ffffff',
       weight: 2,
-      fillColor: '#38bdf8',
+      fillColor: '#0284c7',
       fillOpacity: 0.95,
     })
       .bindPopup(
@@ -62,10 +70,10 @@ export function dibujarPuntosInteres(puntos = []) {
     if (Number.isNaN(lat) || Number.isNaN(lng)) return;
 
     L.circleMarker([lat, lng], {
-      radius: 6,
+      radius: 7,
       color: '#ffffff',
       weight: 2,
-      fillColor: '#f59e0b',
+      fillColor: COLORES_CATEGORIA[punto.categoria] || COLORES_CATEGORIA.interes_general,
       fillOpacity: 0.95,
     })
       .bindPopup(
@@ -89,9 +97,9 @@ export function dibujarIncidentes(incidentes = []) {
 
     L.circleMarker([lat, lng], {
       radius: 9,
-      color: '#ffffff',
+      color: '#1e293b',
       weight: 2,
-      fillColor: '#ef4444',
+      fillColor: '#eab308',
       fillOpacity: 0.95,
     })
       .bindPopup(
@@ -103,7 +111,7 @@ export function dibujarIncidentes(incidentes = []) {
   });
 }
 
-export function dibujarVariante(variante, colorLinea = '#2563eb') {
+export function dibujarVariante(variante, colorLinea = '#0284c7') {
   if (!map || !capaRutas) return;
   capaRutas.clearLayers();
 
@@ -120,7 +128,7 @@ export function dibujarVariante(variante, colorLinea = '#2563eb') {
 
   if (coordenadas.length >= 2) {
     const polyline = L.polyline(coordenadas, {
-      color: colorLinea || '#2563eb',
+      color: colorLinea || '#0284c7',
       weight: 5,
       opacity: 0.85,
     }).addTo(capaRutas);
@@ -143,7 +151,7 @@ export function destruirMapa() {
   capaUsuario = null;
 }
 
-export function dibujarRutaCoordenadas(coordenadas = [], color = '#2563eb') {
+export function dibujarRutaCoordenadas(coordenadas = [], color = '#0284c7') {
   if (!map || !capaRutas) return;
   capaRutas.clearLayers();
 
@@ -159,7 +167,7 @@ export function dibujarRutaCoordenadas(coordenadas = [], color = '#2563eb') {
 
   if (puntos.length >= 2) {
     const polyline = L.polyline(puntos, {
-      color: color || '#2563eb',
+      color: color || '#0284c7',
       weight: 5,
       opacity: 0.85,
     }).addTo(capaRutas);

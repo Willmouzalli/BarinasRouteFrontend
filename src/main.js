@@ -18,6 +18,7 @@ app.innerHTML = `
       <nav class="br-navbar-links" id="nav-links" aria-label="Navegación principal"></nav>
     </header>
     <main id="route-view"></main>
+    <footer class="br-footer">BarinasRoute &copy; Sistema de Gestión de Movilidad Urbana</footer>
   </div>
 `;
 

@@ -29,40 +29,81 @@ const TEMPLATE = `
   <div class="br-container">
     <header class="br-header">
       <div>
-        <h1 class="br-brand-title">
-          <span>Mapa de Movilidad Urbana</span>
-          <span class="br-badge-vivo">BarinasRoute</span>
-        </h1>
+        <span class="br-location-badge">📍 Barinas, Venezuela</span>
+        <h1 class="br-brand-title">Asistente de Movilidad de las Rutas Urbanas</h1>
+        <p class="br-header-subtitle">
+          Activa tu GPS para ubicar paradas cercanas, busca un destino o haz clic en el mapa para
+          consultar líneas, variantes y reportes viales.
+        </p>
         <p id="estado-api" class="br-status">Cargando datos desde la API REST...</p>
       </div>
 
-      <div class="br-controls-top">
-        <label for="selector-variante"><strong>Variante:</strong></label>
-        <select id="selector-variante" class="br-select">
-          <option value="">Todas / Vista general</option>
-        </select>
+      <div class="br-header-actions">
+        <div class="br-header-links">
+          <button id="btn-gps" type="button" class="br-btn-gps">📍 Mi Ubicación (GPS)</button>
+          <button type="button" class="br-btn-outline-primary" data-scroll-target="seccion-sugerir">
+            ＋ Sugerir Lugar
+          </button>
+          <button type="button" class="br-btn-outline-danger" data-scroll-target="seccion-reportar">
+            ⚠️ Reportar Incidente
+          </button>
+          <button id="btn-centrar-mapa" type="button" class="br-btn-secondary">
+            🎯 Centrar Barinas
+          </button>
+        </div>
+
+        <div class="br-controls-top">
+          <label for="selector-variante" class="br-control-label"><strong>Variante:</strong></label>
+          <select id="selector-variante" class="br-select">
+            <option value="">Todas / Vista general</option>
+          </select>
+        </div>
+
+        <div class="br-gps-box">
+          <span id="estado-gps" class="br-gps-status"></span>
+        </div>
       </div>
     </header>
 
     <div class="br-toolbar">
-      <div class="br-leyenda">
-        <span class="br-chip">🔵 Paradas</span>
-        <span class="br-chip">🟠 Puntos de interés</span>
-        <span class="br-chip">🔴 Incidentes viales</span>
-        <span class="br-chip br-chip-verde">🟢 Tu ubicación GPS</span>
-      </div>
-
-      <div class="br-gps-box">
-        <button id="btn-gps" type="button" class="br-btn-gps">
-          📍 Usar mi ubicación (GPS)
-        </button>
-        <span id="estado-gps" style="font-size: 0.88rem; color: var(--text-muted);"></span>
+      <div id="chips-frecuentes" class="br-quick-chips">
+        <span class="br-quick-label">Frecuentes:</span>
       </div>
     </div>
 
     <div class="br-workspace">
-      <div class="br-map-card">
-        <div id="mapa-barinas"></div>
+      <div class="br-map-column">
+        <div class="br-map-card">
+          <div id="mapa-barinas"></div>
+        </div>
+
+        <div class="br-legend-bar">
+          <span class="br-legend-title">🗺️ Leyenda:</span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #dc2626;"></span> Salud
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #2563eb;"></span> Educación
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #d97706;"></span> Comercial
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #0891b2;"></span> Transporte
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #475569;"></span> Sitios Públicos
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #eab308;"></span> Incidente Vial
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #0284c7;"></span> Paradas / Ruta
+          </span>
+          <span class="br-legend-item">
+            <span class="br-legend-dot" style="background: #22c55e;"></span> Tu ubicación GPS
+          </span>
+        </div>
       </div>
 
       <aside class="br-side-panel">
@@ -115,7 +156,7 @@ const TEMPLATE = `
 
     <section id="lista-incidentes" class="br-card-section"></section>
 
-    <section class="br-card-section">
+    <section class="br-card-section" id="seccion-sugerir">
       <h2>Sugerir Punto de Interés</h2>
       <form id="form-punto" class="br-form-grid">
         <div class="br-form-row">
@@ -187,7 +228,7 @@ const TEMPLATE = `
       </form>
     </section>
 
-    <section class="br-card-section">
+    <section class="br-card-section" id="seccion-reportar">
       <h2>Reportar Incidente Vial</h2>
       <form id="form-incidente" class="br-form-grid">
         <div class="br-form-row">
@@ -287,7 +328,9 @@ export function renderPublicView(container) {
   const resultadosAlternativasEl = container.querySelector('#resultados-alternativas');
   const resultadosRecomendacionEl = container.querySelector('#resultados-recomendacion');
   const btnGps = container.querySelector('#btn-gps');
+  const btnCentrarMapa = container.querySelector('#btn-centrar-mapa');
   const estadoGps = container.querySelector('#estado-gps');
+  const chipsFrecuentesEl = container.querySelector('#chips-frecuentes');
   const tabButtons = container.querySelectorAll('.br-tab-btn');
   const tabPanels = container.querySelectorAll('.br-tab-panel');
 
@@ -311,6 +354,20 @@ export function renderPublicView(container) {
 
   tabButtons.forEach((btn) => {
     btn.addEventListener('click', () => activarPestana(btn.dataset.tab));
+  });
+
+  container.querySelectorAll('[data-scroll-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      container
+        .querySelector(`#${btn.dataset.scrollTarget}`)
+        ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+
+  btnCentrarMapa.addEventListener('click', () => {
+    limpiarVariante();
+    selectorVariante.value = '';
+    renderizarDetalleVariante(null);
   });
 
   function distanciaKm(lat1, lon1, lat2, lon2) {
@@ -601,10 +658,38 @@ export function renderPublicView(container) {
     renderizarAlternativasSitio(event.target.value);
   });
 
+  function renderizarChipsFrecuentes() {
+    const chips = puntosCache.slice(0, 5);
+    chipsFrecuentesEl.innerHTML =
+      '<span class="br-quick-label">Frecuentes:</span>' +
+      (chips.length
+        ? chips
+            .map(
+              (pt) =>
+                `<button type="button" class="br-quick-chip" data-punto-id="${escapeHtml(
+                  pt.id
+                )}">${escapeHtml(pt.nombre)}</button>`
+            )
+            .join('')
+        : '<span class="br-muted">Sin sitios emblemáticos cargados</span>');
+
+    chipsFrecuentesEl.querySelectorAll('.br-quick-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const puntoId = btn.dataset.puntoId;
+        selectorSitio.value = puntoId;
+        renderizarAlternativasSitio(puntoId);
+        activarPestana('tab-sitios');
+        container
+          .querySelector('#mapa-barinas')
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+  }
+
   btnGps.addEventListener('click', () => {
     if (!navigator.geolocation) {
       estadoGps.textContent = 'Tu navegador no soporta geolocalización.';
-      estadoGps.style.color = '#e11d48';
+      estadoGps.style.color = 'var(--alerta-texto)';
       return;
     }
 
@@ -664,7 +749,7 @@ export function renderPublicView(container) {
       },
       (err) => {
         estadoGps.textContent = `No se pudo obtener el GPS: ${err.message}`;
-        estadoGps.style.color = '#e11d48';
+        estadoGps.style.color = 'var(--alerta-texto)';
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );
@@ -819,7 +904,7 @@ export function renderPublicView(container) {
       await iniciarApp();
     } catch (error) {
       estadoFormPunto.textContent = `No se pudo enviar: ${errorMessage(error)}`;
-      estadoFormPunto.style.color = '#e11d48';
+      estadoFormPunto.style.color = 'var(--alerta-texto)';
     }
   });
 
@@ -848,7 +933,7 @@ export function renderPublicView(container) {
       await iniciarApp();
     } catch (error) {
       estadoFormIncidente.textContent = `No se pudo enviar: ${errorMessage(error)}`;
-      estadoFormIncidente.style.color = '#e11d48';
+      estadoFormIncidente.style.color = 'var(--alerta-texto)';
     }
   });
 
@@ -899,6 +984,7 @@ export function renderPublicView(container) {
       paradasCache = paradas;
       puntosCache = puntos;
 
+      renderizarChipsFrecuentes();
       dibujarParadas(paradas);
       dibujarPuntosInteres(puntos);
       dibujarIncidentes(incidentes);
@@ -968,10 +1054,10 @@ export function renderPublicView(container) {
       refrescarMapa();
 
       estadoEl.textContent = 'Mapa y API REST conectados';
-      estadoEl.style.color = '#d1fae5';
+      estadoEl.style.color = 'var(--verde-oscuro)';
     } catch (error) {
       estadoEl.textContent = `Error al cargar datos: ${errorMessage(error)}`;
-      estadoEl.style.color = '#fecdd3';
+      estadoEl.style.color = 'var(--alerta-texto)';
       if (!paradasCache.length) {
         resultadosParadasEl.innerHTML = `<li style="color: var(--text-muted);">${escapeHtml(
           ESTADOS_VACIO
