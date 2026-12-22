@@ -131,6 +131,44 @@ export function dibujarVariante(variante, colorLinea = '#2563eb') {
   }
 }
 
+export function destruirMapa() {
+  if (map) {
+    map.remove();
+  }
+  map = null;
+  capaRutas = null;
+  capaParadas = null;
+  capaPuntos = null;
+  capaIncidentes = null;
+  capaUsuario = null;
+}
+
+export function dibujarRutaCoordenadas(coordenadas = [], color = '#2563eb') {
+  if (!map || !capaRutas) return;
+  capaRutas.clearLayers();
+
+  const puntos = (coordenadas || [])
+    .map((coordenada) => {
+      if (!Array.isArray(coordenada) || coordenada.length < 2) return null;
+      const lat = Number(coordenada[0]);
+      const lng = Number(coordenada[1]);
+      if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
+      return [lat, lng];
+    })
+    .filter(Boolean);
+
+  if (puntos.length >= 2) {
+    const polyline = L.polyline(puntos, {
+      color: color || '#2563eb',
+      weight: 5,
+      opacity: 0.85,
+    }).addTo(capaRutas);
+    map.fitBounds(polyline.getBounds(), { padding: [30, 30] });
+  } else if (puntos.length === 1) {
+    map.setView(puntos[0], 15);
+  }
+}
+
 export function limpiarVariante() {
   if (capaRutas && map) {
     capaRutas.clearLayers();
